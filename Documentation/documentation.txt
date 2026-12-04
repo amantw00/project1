@@ -1,0 +1,219 @@
+﻿Project: House Price Prediction (Local)
+
+Overview
+--------
+This repository contains a small end-to-end house price prediction project. It includes:
+- A dataset (Dataset\housing.csv) with historical housing data for model training and evaluation.
+- A Jupyter Notebook (Notebook\15_4_house_price_prediction.ipynb) used for data exploration, preprocessing, model training and evaluation.
+- A saved model (house-price-app\backend\house_price_model.joblib) exported after training.
+- A minimal Flask backend API (house-price-app\backend) that loads the model and provides a /predict endpoint.
+- A React + Vite frontend (house-price-app\frontend) scaffold that can be used to build a UI for predictions.
+
+Goals
+-----
+- Demonstrate a simple supervised learning pipeline for predicting median house prices.
+- Provide a reproducible notebook for training and experimenting with models.
+- Provide a minimal REST API for serving predictions and an example frontend scaffold to consume it.
+
+Repository structure
+--------------------
+project (root)
+├─ Dataset/		# Raw dataset used for training (housing.csv)
+├─ Notebook/		# Jupyter notebooks for exploration and training
+│  └─ 15_4_house_price_prediction.ipynb
+├─ house-price-app/	# App containing backend and frontend
+│  ├─ backend/		# Flask API + saved model + test script
+│  │  ├─ app.py
+│  │  ├─ house_price_model.joblib
+│  │  ├─ test_api.py
+│  │  └─ env/ (Python venv - optional, can be recreated)
+│  └─ frontend/		# React + Vite scaffold (UI)
+│     ├─ package.json
+│     └─ README.md
+└─ Documentation/	# This file (documentation.txt)
+   └─ documentation.txt
+
+Dataset (Dataset\housing.csv)
+------------------------------
+- Columns:
+  - longitude (float)
+  - latitude (float)
+  - housing_median_age (float)
+  - total_rooms (float)
+  - total_bedrooms (float)
+  - population (float)
+  - households (float)
+  - median_income (float)
+  - median_house_value (float)  <-- target variable
+  - ocean_proximity (categorical)
+
+- Notes:
+  - This appears to be the California housing dataset (from StatLib / scikit-learn examples).
+  - median_house_value is the target to predict.
+  - ocean_proximity is a categorical feature that needs encoding for many models.
+
+Jupyter Notebook (Notebook\15_4_house_price_prediction.ipynb)
+-------------------------------------------------------------
+- Use this notebook to inspect the data, perform train/test splits, preprocessing (e.g., filling missing values, encoding categorical variables, feature scaling) and to train a model.
+- Typical steps in the notebook:
+  1. Load Dataset/housing.csv into a pandas DataFrame.
+  2. Explore summary statistics and distributions.
+  3. Split data into train/validation/test sets.
+  4. Preprocess: handle missing values (total_bedrooms), transform categorical (ocean_proximity), and feature engineering (e.g., rooms_per_household, population_per_household).
+  5. Train a regression model (e.g., LinearRegression, RandomForestRegressor) and evaluate (RMSE, MAE, R^2).
+  6. Persist the final model with joblib.dump(...)
+
+Saved Model (house-price-app\backend\house_price_model.joblib)
+---------------------------------------------------------------
+- This file is a serialized scikit-learn model (or pipeline) saved with joblib.
+- The backend loads it using joblib.load('house_price_model.joblib').
+- If the model was saved as a Pipeline that includes preprocessing, the API can accept raw feature values matching the training features and the pipeline will handle the transformations.
+
+Flask Backend (house-price-app\backend)
+----------------------------------------
+Files of interest:
+- app.py -- Main Flask application
+- test_api.py -- Example test client sending a sample JSON to /predict
+- env/ -- A virtual environment; not necessary to commit. Recreate locally using python -m venv env
+
+app.py summary:
+- Exposes two endpoints:
+  - GET /  -> returns a simple string confirming the API is running.
+  - POST /predict -> accepts JSON body with features and returns JSON containing predicted_price.
+- Loads model at startup with joblib.load("house_price_model.joblib").
+- Uses Flask-CORS to enable cross-origin requests for the frontend.
+
+API contract: /predict (POST)
+- Request content-type: application/json
+- Body: a JSON object with keys that match the features used by the model. Example (fields must match training feature names):
+  {
+    "longitude": -122.23,
+    "latitude": 37.88,
+    "housing_median_age": 41.0,
+    "total_rooms": 880.0,
+    "total_bedrooms": 129.0,
+    "population": 322.0,
+    "households": 126.0,
+    "median_income": 8.3252,
+    "ocean_proximity": "NEAR BAY"
+  }
+- Response (JSON):
+  - Success: { "predicted_price": 452600.0 }
+  - Error: { "error": "<error message>" }, HTTP 400
+
+Notes on feature order & preprocessing:
+- If the model is a scikit-learn Pipeline that includes preprocessing, you can pass raw features and let pipeline handle encoding/scaling.
+- If the model expects a specific column ordering or numeric-only features, ensure the frontend/test client sends values as the notebook did during training.
+
+Testing the API
+---------------
+1. Start the backend (instructions below).
+2. From a different terminal or machine, run house-price-app\backend\test_api.py (requires the requests package):
+   python test_api.py
+3. It will POST a sample JSON and print the server response.
+
+Running locally (Backend)
+-------------------------
+(Windows PowerShell commands provided)
+1. Ensure Python 3.8+ is installed.
+2. Open PowerShell in the backend folder:
+   cd "C:\Users\amant\Downloads\project\house-price-app\backend"
+3. Create and activate a virtual environment (recommended):
+   python -m venv env
+   .\env\Scripts\Activate.ps1    # PowerShell activation
+   # On cmd.exe use: env\Scripts\activate.bat
+4. Install dependencies:
+   pip install --upgrade pip
+   pip install flask flask-cors pandas joblib scikit-learn requests
+   # If you plan to retrain the model in this environment, also install jupyter and matplotlib, seaborn, etc.
+5. Run the API:
+   python app.py
+   # The server will listen on http://127.0.0.1:5000 (app.run debug=True in app.py)
+
+Running locally (Frontend)
+--------------------------
+1. Ensure Node.js (16+) and npm are installed.
+2. Open PowerShell in the frontend folder:
+   cd "C:\Users\amant\Downloads\project\house-price-app\frontend"
+3. Install and run:
+   npm install
+   npm run dev
+4. By default Vite will provide a local dev URL (e.g., http://localhost:5173). Update the frontend code to point to the backend API (http://localhost:5000/predict) if needed.
+
+Retraining the model (recommended workflow)
+------------------------------------------
+1. Open the notebook: launch Jupyter or JupyterLab in the project root and open Notebook/15_4_house_price_prediction.ipynb.
+   python -m pip install jupyter
+   jupyter notebook
+2. In the notebook follow the training pipeline: load Dataset/housing.csv, preprocess, split, fit a regressor, evaluate.
+3. Save the final model pipeline with joblib:
+   from joblib import dump
+   dump(pipeline_or_model, 'house_price_model.joblib')
+4. Replace the model in house-price-app\backend\house_price_model.joblib with the newly exported file.
+5. Restart the backend server to pick up the new model.
+
+Deployment suggestions
+----------------------
+- Backend:
+  - Use a production WSGI server (gunicorn or Waitress on Windows) instead of Flask's development server.
+  - Example (Linux): gunicorn -w 4 -b 0.0.0.0:5000 app:app
+  - Containerize the backend with Docker (copy model file into image, expose 5000).
+- Frontend:
+  - Build static assets with npm run build and serve them from a static hosting provider (Netlify, Vercel) or from the backend as static files.
+- Model:
+  - Consider packaging a pre-processing pipeline with the model (scikit-learn Pipeline) so the API accepts raw inputs safely.
+  - Add input validation on the API to provide clearer error messages and avoid server crashes.
+
+Security and hardening
+----------------------
+- Do not run the Flask debug server in production (app.run(debug=True) is for development only).
+- Validate and sanitize incoming JSON. Use JSON schema or manual checks to ensure required fields are present and types are correct.
+- If exposing the API publicly, add authentication (API key or OAuth) and rate limiting.
+
+Troubleshooting
+---------------
+- "No module named 'flask'": activate virtualenv and install requirements (pip install flask).
+- Model load errors (joblib.load): ensure the joblib file path is correct and the Python package versions (scikit-learn) are compatible with the model file.
+- CORS errors in the browser: ensure Flask-CORS is enabled (CORS(app)) and that the frontend origin is allowed.
+- 400 errors from /predict: check the JSON payload keys and types. The model expects the same features used during training.
+
+Extending the project
+---------------------
+- Add unit tests for the API endpoints (pytest + requests or flask's test client).
+- Add CI pipeline to run tests and linting for frontend and backend.
+- Add a requirements.txt in backend to pin Python dependencies:
+  pip freeze > requirements.txt
+- Implement input schema validation with pydantic or marshmallow.
+- Improve model with more features, hyperparameter tuning and cross-validation. Log experiments with MLflow or Weights & Biases.
+
+Licensing and attribution
+-------------------------
+- No license file is included in this repository. Add a LICENSE file if this code should be shared publicly and specify the intended license (e.g., MIT).
+- If Dataset/housing.csv is derived from public datasets (e.g., scikit-learn California housing), follow their attribution and licensing rules when publishing.
+
+Contact / Maintainers
+----------------------
+- No maintainer email listed in the repo. For changes or questions, run issues or contact the project owner.
+
+Useful commands summary (Windows PowerShell)
+-------------------------------------------
+# Backend venv & dependencies
+cd "C:\Users\amant\Downloads\project\house-price-app\backend"
+python -m venv env
+.\env\Scripts\Activate.ps1
+pip install --upgrade pip
+pip install flask flask-cors pandas joblib scikit-learn requests
+python app.py
+
+# Test API
+python test_api.py
+
+# Frontend
+cd "C:\Users\amant\Downloads\project\house-price-app\frontend"
+npm install
+npm run dev
+
+# Export requirements (optional)
+pip freeze > requirements.txt
+
+-- End of documentation --
