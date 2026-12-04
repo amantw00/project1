@@ -1,201 +1,131 @@
 import { useState } from 'react';
 
-function App() {
-  // 1. Initialize form state with realistic default values for the sliders
-  const [formData, setFormData] = useState({
-    annual_salary: 50000, // Friendly user input (e.g., $50,000)
-    total_rooms: 2000,
-    housing_median_age: 30,
-    total_bedrooms: 400,
-    population: 1100,
-    households: 380,
-    latitude: 34.05,
-    longitude: -118.24,
-    ocean_proximity: '<1H OCEAN'
-  });
+const initialForm = {
+  locality: 'Civil Lines',
+  property_type: 'Apartment',
+  area_sqft: 1200,
+  bedrooms: 2,
+  bathrooms: 2,
+  age_years: 5,
+  furnishing: 'Semi-furnished',
+};
 
-  // 2. State to manage the prediction results and application status
+const localities = [
+  'Civil Lines', 'Naini', 'Jhunsi', 'Kareli',
+  'Allahpur', 'Lukerganj', 'Dhoomanganj', 'Phaphamau',
+];
+
+function App() {
+  const [formData, setFormData] = useState(initialForm);
   const [prediction, setPrediction] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState('');
 
-  // 3. Keep form data synchronized when inputs or sliders change
-  const handleChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value
-    });
+  const handleChange = (event) => {
+    const { name, value } = event.target;
+    setFormData((current) => ({
+      ...current,
+      [name]: ['area_sqft', 'bedrooms', 'bathrooms', 'age_years'].includes(name)
+        ? Number(value)
+        : value,
+    }));
   };
 
-  // 4. Handle sending the data to the Flask API backend
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const handleSubmit = async (event) => {
+    event.preventDefault();
     setLoading(true);
-    setError(null);
+    setError('');
     setPrediction(null);
-
     try {
-      // AUTOMATIC SCALING: Safely convert the annual salary into the model's scale
-      const scaledIncome = parseFloat(formData.annual_salary) / 10000;
-
-      const formattedData = {
-        median_income: scaledIncome, // Sent to backend on the correct scale!
-        total_rooms: parseFloat(formData.total_rooms),
-        housing_median_age: parseFloat(formData.housing_median_age),
-        total_bedrooms: parseFloat(formData.total_bedrooms),
-        population: parseFloat(formData.population),
-        households: parseFloat(formData.households),
-        latitude: parseFloat(formData.latitude),
-        longitude: parseFloat(formData.longitude),
-        ocean_proximity: formData.ocean_proximity
-      };
-
       const response = await fetch('http://localhost:5000/predict', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(formattedData),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(formData),
       });
-
       const result = await response.json();
-      
-      if (response.ok) {
-        setPrediction(result.predicted_price);
-      } else {
-        setError(result.error || 'Prediction failed');
-      }
-    } catch (err) {
-      setError('Could not connect to the backend server. Make sure your Flask app is running.');
+      if (!response.ok) throw new Error(result.error || 'Prediction failed.');
+      setPrediction(result.predicted_price);
+    } catch (requestError) {
+      setError(requestError.message || 'Could not connect. Check that the Flask backend is running.');
     } finally {
       setLoading(false);
     }
   };
 
+  const fieldClass = 'mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-800 outline-none transition focus:border-teal-500 focus:ring-4 focus:ring-teal-100';
+  const labelClass = 'block text-sm font-semibold text-slate-700';
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex flex-col items-center justify-center p-4">
-      <div className="bg-white p-8 rounded-2xl shadow-xl w-full max-w-2xl border border-gray-100">
-        <h1 className="text-3xl font-extrabold text-gray-900 mb-2 text-center tracking-tight">
-          California House Price Predictor 🏠
-        </h1>
-        <p className="text-sm text-gray-500 text-center mb-8">
-          Adjust the parameters below to estimate median home values.
-        </p>
-        
-        <form onSubmit={handleSubmit} className="space-y-6">
-          
-          {/* Salary Input Box with live auto-scaling visualizer */}
-          <div className="bg-blue-50 p-4 rounded-xl border border-blue-100">
-            <label className="block text-sm font-semibold text-blue-900">
-              Estimated Annual Household Income ($ USD)
-            </label>
-            <div className="mt-1 relative rounded-md shadow-sm">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <span className="text-gray-500 sm:text-sm">$</span>
+    <main className="min-h-screen bg-gradient-to-br from-slate-950 via-teal-950 to-slate-900 px-4 py-10 sm:px-6">
+      <div className="mx-auto max-w-4xl">
+        <header className="mb-8 text-center text-white">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-teal-400/15 text-3xl">⌂</div>
+          <p className="text-sm font-bold uppercase tracking-[0.25em] text-teal-300">Prayagraj · Property estimate</p>
+          <h1 className="mt-3 text-3xl font-black tracking-tight sm:text-5xl">Find your home’s estimated value</h1>
+          <p className="mx-auto mt-4 max-w-2xl text-slate-300">Explore a demo estimate using property details and eight Prayagraj localities.</p>
+        </header>
+
+        <section className="rounded-3xl border border-white/50 bg-white p-6 shadow-2xl shadow-black/25 sm:p-9">
+          <form onSubmit={handleSubmit} className="space-y-7">
+            <div className="grid gap-5 sm:grid-cols-2">
+              <div>
+                <label className={labelClass} htmlFor="locality">Locality</label>
+                <select id="locality" name="locality" value={formData.locality} onChange={handleChange} className={fieldClass}>
+                  {localities.map((locality) => <option key={locality} value={locality}>{locality}</option>)}
+                </select>
               </div>
-              <input
-                type="number"
-                name="annual_salary"
-                value={formData.annual_salary}
-                onChange={handleChange}
-                required
-                className="block w-full pl-7 pr-12 rounded-lg border-gray-300 p-3 bg-white border font-medium text-gray-900 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                placeholder="e.g. 50000"
-              />
-            </div>
-            <p className="text-xs text-blue-700 mt-2">
-              💡 Frontend auto-converts this value to the model's internal scale: {(formData.annual_salary / 10000).toFixed(2)}
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Range Sliders for safer data entry */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 flex justify-between">
-                <span>Total Rooms</span>
-                <span className="font-bold text-indigo-600">{formData.total_rooms}</span>
-              </label>
-              <input type="range" min="10" max="10000" step="10" name="total_rooms" value={formData.total_rooms} onChange={handleChange} className="mt-2 w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-indigo-600" />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 flex justify-between">
-                <span>Housing Median Age (Years)</span>
-                <span className="font-bold text-indigo-600">{formData.housing_median_age}</span>
-              </label>
-              <input type="range" min="1" max="52" name="housing_median_age" value={formData.housing_median_age} onChange={handleChange} className="mt-2 w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-indigo-600" />
+              <div>
+                <label className={labelClass} htmlFor="property_type">Property type</label>
+                <select id="property_type" name="property_type" value={formData.property_type} onChange={handleChange} className={fieldClass}>
+                  <option>Apartment</option><option>Independent house</option><option>Villa</option>
+                </select>
+              </div>
+              <div>
+                <label className={labelClass} htmlFor="area_sqft">Built-up area (sq ft)</label>
+                <input id="area_sqft" name="area_sqft" type="number" min="300" max="10000" step="50" required value={formData.area_sqft} onChange={handleChange} className={fieldClass} />
+              </div>
+              <div>
+                <label className={labelClass} htmlFor="furnishing">Furnishing</label>
+                <select id="furnishing" name="furnishing" value={formData.furnishing} onChange={handleChange} className={fieldClass}>
+                  <option>Unfurnished</option><option>Semi-furnished</option><option>Furnished</option>
+                </select>
+              </div>
+              <div>
+                <label className={labelClass} htmlFor="bedrooms">Bedrooms</label>
+                <input id="bedrooms" name="bedrooms" type="number" min="1" max="10" required value={formData.bedrooms} onChange={handleChange} className={fieldClass} />
+              </div>
+              <div>
+                <label className={labelClass} htmlFor="bathrooms">Bathrooms</label>
+                <input id="bathrooms" name="bathrooms" type="number" min="1" max="10" required value={formData.bathrooms} onChange={handleChange} className={fieldClass} />
+              </div>
+              <div>
+                <label className={labelClass} htmlFor="age_years">Property age (years)</label>
+                <input id="age_years" name="age_years" type="number" min="0" max="100" required value={formData.age_years} onChange={handleChange} className={fieldClass} />
+              </div>
             </div>
 
-            <div>
-              <label className="block text-sm font-medium text-gray-700 flex justify-between">
-                <span>Total Bedrooms</span>
-                <span className="font-bold text-indigo-600">{formData.total_bedrooms}</span>
-              </label>
-              <input type="range" min="5" max="3000" step="5" name="total_bedrooms" value={formData.total_bedrooms} onChange={handleChange} className="mt-2 w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-indigo-600" />
-            </div>
+            <button type="submit" disabled={loading} className="w-full rounded-xl bg-teal-600 px-6 py-4 font-bold text-white shadow-lg shadow-teal-900/20 transition hover:bg-teal-700 disabled:cursor-wait disabled:opacity-60">
+              {loading ? 'Estimating…' : 'Estimate property price'}
+            </button>
+          </form>
 
-            <div>
-              <label className="block text-sm font-medium text-gray-700 flex justify-between">
-                <span>Block Population</span>
-                <span className="font-bold text-indigo-600">{formData.population}</span>
-              </label>
-              <input type="range" min="10" max="15000" step="10" name="population" value={formData.population} onChange={handleChange} className="mt-2 w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-indigo-600" />
+          {prediction !== null && (
+            <div role="status" className="mt-7 rounded-2xl border border-teal-200 bg-teal-50 p-6 text-center">
+              <p className="text-sm font-bold uppercase tracking-wider text-teal-800">Synthetic demo estimate</p>
+              <p className="mt-2 text-4xl font-black text-teal-700 sm:text-5xl">
+                {new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(prediction)}
+              </p>
+              <p className="mt-3 text-sm text-teal-900">Illustrative only—check current local listings before making decisions.</p>
             </div>
+          )}
+          {error && <p role="alert" className="mt-6 rounded-xl border border-rose-200 bg-rose-50 p-4 text-center font-medium text-rose-700">{error}</p>}
+        </section>
 
-            <div>
-              <label className="block text-sm font-medium text-gray-700 flex justify-between">
-                <span>Households</span>
-                <span className="font-bold text-indigo-600">{formData.households}</span>
-              </label>
-              <input type="range" min="5" max="5000" step="5" name="households" value={formData.households} onChange={handleChange} className="mt-2 w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-indigo-600" />
-            </div>
-
-            {/* Structured Select Dropdown */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700">Location Type</label>
-              <select name="ocean_proximity" value={formData.ocean_proximity} onChange={handleChange} className="mt-2 block w-full rounded-lg border-gray-300 p-2.5 bg-gray-50 border font-medium text-gray-900">
-                <option value="&lt;1H OCEAN">Less than 1 Hour to Ocean</option>
-                <option value="INLAND">Inland Region</option>
-                <option value="NEAR OCEAN">Near Ocean Coast</option>
-                <option value="NEAR BAY">Near San Francisco Bay</option>
-                <option value="ISLAND">Island Location</option>
-              </select>
-            </div>
-
-            {/* Numeric input fields for geographic targets */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700">Latitude coordinate</label>
-              <input type="number" step="any" name="latitude" value={formData.latitude} onChange={handleChange} required className="mt-2 block w-full rounded-lg border-gray-300 p-2 bg-white border text-gray-900" />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700">Longitude coordinate</label>
-              <input type="number" step="any" name="longitude" value={formData.longitude} onChange={handleChange} required className="mt-2 block w-full rounded-lg border-gray-300 p-2 bg-white border text-gray-900" />
-            </div>
-          </div>
-          
-          <button type="submit" disabled={loading} className="w-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white p-4 rounded-xl font-bold shadow-lg hover:from-blue-700 hover:to-indigo-700 transition duration-200 disabled:opacity-50 mt-6">
-            {loading ? 'Consulting Predictive Model...' : 'Calculate Predicted Value'}
-          </button>
-        </form>
-
-        {/* Prediction Results Banner */}
-        {prediction !== null && (
-          <div className="mt-8 p-6 bg-emerald-50 border border-green-200 rounded-2xl text-center shadow-inner">
-            <p className="text-xs text-emerald-800 font-bold uppercase tracking-wider mb-1">Estimated Median House Value</p>
-            <p className="text-4xl font-black text-emerald-600">
-              ${prediction.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}
-            </p>
-          </div>
-        )}
-
-        {/* Network or System Error Banner */}
-        {error && (
-          <div className="mt-8 p-4 bg-rose-50 border border-red-200 rounded-xl text-center text-rose-600 font-semibold shadow-sm">
-            ❌ {error}
-          </div>
-        )}
+        <p className="mx-auto mt-6 max-w-3xl text-center text-xs leading-relaxed text-slate-400">
+          Academic demonstration only. The training listings and locality price assumptions are synthetic, not current verified Prayagraj market data or professional valuations.
+        </p>
       </div>
-    </div>
+    </main>
   );
 }
 
